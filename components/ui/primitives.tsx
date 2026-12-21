@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-export function cx(...parts: (string | false | null | undefined)[]): string {
-  return parts.filter(Boolean).join(" ");
-}
+export { cx } from "./cx";
+export { buttonClass } from "./button";
+import { cx } from "./cx";
 
 export type Tone = "neutral" | "brand" | "ok" | "warn" | "danger" | "violet" | "navy";
 
@@ -150,20 +150,6 @@ export function Th({ children, className, align }: { children?: ReactNode; class
 
 export function Td({ children, className, align }: { children?: ReactNode; className?: string; align?: "right" | "left" }) {
   return <td className={cx("border-b border-line px-3 py-2 align-middle text-ink-2", align === "right" && "tabular text-right", className)}>{children}</td>;
-}
-
-export function buttonClass(variant: "primary" | "secondary" | "ghost" | "danger" | "navy" = "secondary", size: "sm" | "md" = "md"): string {
-  const base =
-    "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap";
-  const sizes = { sm: "h-7 px-2.5 text-xs", md: "h-9 px-3.5 text-sm" };
-  const variants = {
-    primary: "bg-brand text-white hover:bg-brand-ink",
-    secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-2",
-    ghost: "text-ink-2 hover:bg-surface-2",
-    danger: "bg-danger text-white hover:brightness-95",
-    navy: "bg-navy text-white hover:bg-navy-2",
-  };
-  return cx(base, sizes[size], variants[variant]);
 }
 
 export function Meter({ value, tone = "brand", label }: { value: number; tone?: Tone; label?: string }) {

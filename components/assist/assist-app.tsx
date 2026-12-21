@@ -29,6 +29,8 @@ import { chooseRecogniser, type RecogniserKind } from "@/lib/client/voice-activi
 import { formatDuration } from "@/lib/format";
 import { useNow } from "@/lib/client/use-now";
 import { cx } from "@/components/ui/primitives";
+import { Button, IconButton } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { useLiveCall } from "@/lib/client/live-call";
 import { CameraStage, RemoteAudio, useCamera } from "./camera";
 import { ConsentScreen, EndedScreen, NOTICE_VERSION, PermissionScreen } from "./consent";
@@ -42,6 +44,8 @@ const SETTLE_MS = 1500;
 const MAX_WAIT_MS = 9000;
 /** A camera that shows only black for this long is given up on (the AI continues by description). */
 const BLACK_GIVE_UP_MS = 8000;
+/** Offline for this long: a full sheet tells the customer what is happening and that nothing is lost. */
+const RECONNECT_SHEET_MS = 8000;
 
 export function AssistApp({ token, initial, serverNow }: { token: string; initial: CustomerView; serverNow: number }) {
   const { data: view, status: streamStatus, transport } = useCustomerStream(token, initial);
@@ -140,7 +144,11 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
   const [webSpeechFailed, setWebSpeechFailed] = useState(false);
   const autoplay = useAutoplay();
   const recogniser: RecogniserKind | "pending" = serverStt === undefined ? "pending" : chooseRecogniser(readRecogniserEnv(serverStt && !autoplay, webSpeechFailed));
-  const canListen = phase === "live" && !ended && cam.micOn && !speaker.speaking;
+  const canListen = phase === "live" && !ended && cam.micOn && !cam.micBlocked && !speaker.speaking;
+  // No microphone: open the keyboard so the customer is never stuck.
+  useEffect(() => {
+    if (cam.micBlocked) setTyping(true);
+  }, [cam.micBlocked]);
   const listener = useListener({ active: canListen && recogniser === "browser", onFinal });
   if (listener.failed && !webSpeechFailed) setWebSpeechFailed(true);
   const transcribe = useCallback<TranscribeFn>(
@@ -364,7 +372,7 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
     return (
       <PermissionScreen
         view={view}
-        error={cam.error}
+        issue={cam.issue}
         busy={busy}
         onEnable={() => void startWith("camera")}
         onDemo={view.scenario ? () => void startWith("demo") : undefined}
@@ -387,7 +395,7 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
           : [];
 
   return (
-    <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-[#06090f] text-white">
+    <div className="va-stage relative flex h-[100dvh] flex-col overflow-hidden bg-[#06090f] text-white">
       {/* Camera */}
       <div className="absolute inset-0">
         <CameraStage mode={cam.mode} stream={cam.stream} facing={cam.facing} scene={view.demoScene} onSource={onSource} />
@@ -424,12 +432,12 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
             </span>
           )}
           <QualityIndicator quality={quality} />
-          <button type="button" onClick={() => setSoundOn((v) => !v)} aria-label={soundOn ? "Turn assistant voice off" : "Turn assistant voice on"} className="rounded-full p-2 hover:bg-white/10">
+          <IconButton variant="onDark" size="sm" onClick={() => setSoundOn((v) => !v)} label={soundOn ? "Turn assistant voice off" : "Turn assistant voice on"} aria-pressed={!soundOn}>
             {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-          </button>
-          <button type="button" onClick={() => setShowTranscript(true)} aria-label="Show transcript" className="rounded-full p-2 hover:bg-white/10">
+          </IconButton>
+          <IconButton variant="onDark" size="sm" onClick={() => setShowTranscript(true)} label="Show transcript">
             <Captions className="size-4" />
-          </button>
+          </IconButton>
         </div>
       </header>
 
@@ -573,7 +581,12 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
           )}
           {recogniser === "server" && cam.micOn && !speaker.speaking && <RecorderStatus phase={recorder.phase} handsFree={recorder.handsFree} onTalk={recorder.talk} />}
           {speaker.speaking && "Assistant is speaking…"}
-          {!cam.micOn && "Microphone muted"}
+          {!cam.micOn && !cam.micBlocked && "Microphone muted"}
+          {cam.micBlocked && (
+            <span className="inline-flex items-center gap-1.5" data-testid="mic-blocked">
+              <MicOff className="size-3.5" aria-hidden /> Microphone blocked: type your replies
+            </span>
+          )}
           {voiceInput && (
             <button type="button" onClick={() => setTyping((v) => !v)} className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-white/80">
               <Keyboard className="size-3.5" aria-hidden /> {typing ? "Hide keyboard" : "Type instead"}
@@ -582,8 +595,8 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
         </div>
 
         <nav aria-label="Session controls" className="grid grid-cols-5 gap-1 rounded-2xl bg-black/55 p-2 backdrop-blur">
-          <Control label={cam.micOn ? "Mute" : "Unmute"} onClick={toggleMic} active={!cam.micOn}>
-            {cam.micOn ? <Mic className="size-5" /> : <MicOff className="size-5" />}
+          <Control label={cam.micBlocked ? "Mic blocked" : cam.micOn ? "Mute" : "Unmute"} onClick={toggleMic} active={!cam.micOn} disabled={cam.micBlocked}>
+            {cam.micOn && !cam.micBlocked ? <Mic className="size-5" /> : <MicOff className="size-5" />}
           </Control>
           <Control
             label={cam.mode === "none" ? "Camera on" : "Camera off"}
@@ -613,29 +626,46 @@ export function AssistApp({ token, initial, serverNow }: { token: string; initia
       </div>
 
       {showTranscript && <TranscriptSheet view={view} onClose={() => setShowTranscript(false)} />}
-      {confirmEnd && (
-        <div className="absolute inset-0 z-30 flex items-end bg-black/60 p-3 sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-labelledby="end-title">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink">
-            <h2 id="end-title" className="text-lg font-semibold">
-              End this session?
-            </h2>
-            <p className="mt-1 text-sm text-ink-2">{s === "resolved" ? "Glad that's sorted." : "If the problem isn't fixed, you can ask for a person instead."}</p>
-            <div className="mt-5 grid gap-2">
-              <button type="button" className="h-11 rounded-lg bg-danger font-semibold text-white" onClick={() => { cam.turnOff(); void send({ type: "session.end" }); }}>
-                End session
-              </button>
-              {s !== "resolved" && !helpDisabled && (
-                <button type="button" className="h-11 rounded-lg border border-line-strong font-medium" onClick={() => { setConfirmEnd(false); void send({ type: "customer.request_human" }); }}>
-                  Talk to a person instead
-                </button>
-              )}
-              <button type="button" className="h-11 rounded-lg font-medium text-ink-2" onClick={() => setConfirmEnd(false)}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog
+        open={confirmEnd}
+        onClose={() => setConfirmEnd(false)}
+        title="End this session?"
+        description={s === "resolved" ? "Glad that's sorted." : "If the problem isn't fixed, you can ask for a person instead."}
+        tone="danger"
+        dark
+        footer={
+          <>
+            <Button
+              variant="danger"
+              size="lg"
+              block
+              onClick={() => {
+                cam.turnOff();
+                void send({ type: "session.end" });
+              }}
+            >
+              End session
+            </Button>
+            {s !== "resolved" && !helpDisabled && (
+              <Button
+                variant="secondary"
+                size="lg"
+                block
+                onClick={() => {
+                  setConfirmEnd(false);
+                  void send({ type: "customer.request_human" });
+                }}
+              >
+                Talk to a person instead
+              </Button>
+            )}
+            <Button variant="ghost" size="lg" block onClick={() => setConfirmEnd(false)}>
+              Cancel
+            </Button>
+          </>
+        }
+      />
+      {offlineSince !== null && now - offlineSince > RECONNECT_SHEET_MS && <ReconnectSheet reference={view.reference} since={offlineSince} now={now} />}
     </div>
   );
 }
@@ -707,6 +737,31 @@ function CentreOverlay({ view, capture, cameraOn, onCaptureNow }: { view: Custom
     );
   }
   return null;
+}
+
+/** Shown after a long outage: what is happening, that nothing is lost, and the reference in case the page must be reopened. */
+function ReconnectSheet({ reference, since, now }: { reference: string; since: number; now: number }) {
+  return (
+    <div className="absolute inset-0 z-30 flex items-end bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:justify-center" role="alertdialog" aria-modal="true" aria-labelledby="reconnect-title" aria-describedby="reconnect-body" data-testid="reconnect-sheet">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-ink animate-in">
+        <div className="flex items-center gap-3">
+          <span className="size-8 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand" aria-hidden />
+          <h2 id="reconnect-title" className="text-lg font-semibold">
+            Reconnecting…
+          </h2>
+        </div>
+        <p id="reconnect-body" className="mt-2 text-sm text-ink-2">
+          Your connection dropped {formatDuration((now - since) / 1000)} ago. Your session is safe: everything you have shown and said is kept, and we will carry on
+          as soon as you are back online.
+        </p>
+        <ul className="mt-3 space-y-1 text-sm text-ink-2">
+          <li>• Check Wi-Fi or mobile signal.</li>
+          <li>• Keep this page open; it reconnects by itself.</li>
+          <li>• If you have to reopen the link, quote reference <span className="font-semibold text-ink">{reference}</span>.</li>
+        </ul>
+      </div>
+    </div>
+  );
 }
 
 function Card({ children }: { children: React.ReactNode }) {
