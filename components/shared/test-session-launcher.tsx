@@ -7,6 +7,7 @@ import { BASE_PATH, STATIC_DEMO, getTransport, type LinkDelivery } from "@/lib/c
 import { normaliseEmail, normalisePhone } from "@/lib/notifications/validate";
 import { buttonClass, cx } from "@/components/ui/primitives";
 import { useIdentity } from "@/lib/client/identity";
+import { useToast } from "@/components/ui/toast";
 import { can, isPlatformRole } from "@/lib/auth/rbac";
 import { tenants, workflows } from "@/lib/config/catalog";
 
@@ -57,6 +58,7 @@ function Launcher({
   const [error, setError] = useState<string>();
   const [created, setCreated] = useState<Created>();
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
   // What the customer needs help with: the client's published flows (e.g. troubleshooting, new router setup).
   const [flows, setFlows] = useState<{ key: string; name: string }[]>();
   const [flowKey, setFlowKey] = useState(workflowKey);
@@ -315,9 +317,14 @@ function Launcher({
                     type="button"
                     className={buttonClass("secondary", "sm")}
                     onClick={async () => {
-                      await navigator.clipboard?.writeText(link);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 1500);
+                      try {
+                        await navigator.clipboard.writeText(link);
+                        setCopied(true);
+                        toast.push({ tone: "ok", title: "Link copied", body: "Paste it into a message to the customer." });
+                        setTimeout(() => setCopied(false), 1500);
+                      } catch {
+                        toast.push({ tone: "warn", title: "Couldn't copy the link", body: "Select the link and copy it yourself." });
+                      }
                     }}
                   >
                     <Copy className="size-3.5" aria-hidden /> {copied ? "Copied" : "Copy"}

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaderRoutes } from "./lib/server/security-headers";
 
 /**
  * Two builds from one codebase:
@@ -19,9 +20,11 @@ const nextConfig: NextConfig = isStatic
       pageExtensions: ["tsx"],
       env: { NEXT_PUBLIC_STATIC_DEMO: "1" },
     }
-  : // STANDALONE=1 (Docker image): self-contained .next/standalone/server.js.
-    process.env.STANDALONE === "1"
-    ? { output: "standalone" }
-    : {};
+  : {
+      // STANDALONE=1 (Docker image): self-contained .next/standalone/server.js.
+      ...(process.env.STANDALONE === "1" ? { output: "standalone" as const } : {}),
+      // Hardening headers on every response of the server edition (static export cannot set headers).
+      headers: async () => securityHeaderRoutes(false),
+    };
 
 export default nextConfig;

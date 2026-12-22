@@ -48,6 +48,8 @@ export interface CustomerView {
   retention?: { evidenceDays: number; transcriptDays: number };
   /** Client's support phone line, for privacy questions. */
   supportLine?: string;
+  /** Once ended: who ended it, so the closing screen can say so. */
+  endedBy?: "customer" | "team" | "system";
 }
 
 export function toCustomerView(
@@ -85,7 +87,17 @@ export function toCustomerView(
     seen: latestSeen(state),
     seq: state.seq,
     rated: Boolean(state.rating),
+    endedBy: endedBy(state),
   };
+}
+
+function endedBy(state: SessionState): CustomerView["endedBy"] {
+  if (state.session.status !== "completed" && state.session.status !== "failed") return undefined;
+  const end = [...state.audit].reverse().find((e) => e.eventType === "session.completed" || e.eventType === "session.failed");
+  if (!end) return "system";
+  if (end.actorType === "customer") return "customer";
+  if (end.actorType === "human_agent") return "team";
+  return "system";
 }
 
 function latestSeen(state: SessionState): CustomerView["seen"] {

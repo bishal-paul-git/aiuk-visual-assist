@@ -120,7 +120,7 @@ test.describe("server edition: the client trial, start to finish", () => {
 
       await agent.getByRole("button", { name: "End", exact: true }).first().click();
       await agent.getByRole("menuitem", { name: "Resolved", exact: true }).click();
-      await expect(customer.getByRole("heading", { name: "Session ended" })).toBeVisible({ timeout: 30_000 });
+      await expect(customer.getByRole("heading", { name: "The team has ended this session" })).toBeVisible({ timeout: 30_000 });
       await expect(coach).toHaveAttribute("data-step", "finished", { timeout: 30_000 });
       // The checklist ticked off what really happened.
       await expect(checklist.locator('li[data-done="true"]')).toHaveCount(5, { timeout: 15_000 });

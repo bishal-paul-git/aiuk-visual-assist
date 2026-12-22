@@ -3,10 +3,12 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, CheckCircle2, KeyRound, Loader2, ShieldAlert } from "lucide-react";
+import { ArrowRight, CheckCircle2, KeyRound, ShieldAlert } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ClientStaffSignIn } from "@/components/auth/client-staff-sign-in";
 import { buttonClass, cx } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
 import { tenants } from "@/lib/config/catalog";
 import { demoUsers } from "@/lib/auth/identity";
 import { ROLE_NAMES, isPlatformRole, needsStaffPassword, permissionPhrase, PERMISSION_LABELS, type Permission } from "@/lib/auth/rbac";
@@ -149,36 +151,15 @@ function ClientSignIn({ prefill, methods: initial }: { prefill?: TrialPrefill; m
                 </h2>
               )}
               {prefill && <p className="mt-1 text-sm text-muted">We&apos;ve filled in your details. Just click Log in.</p>}
-              <label className="mt-4 block">
-                <span className="mb-1 block text-sm font-medium text-ink">Email</span>
-                <input
-                  type="email"
-                  name="email"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-[15px]"
-                />
-              </label>
-              <label className="mt-3 block">
-                <span className="mb-1 block text-sm font-medium text-ink">Password</span>
-                <input
-                  type="password"
-                  name="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-[15px]"
-                />
-              </label>
-              {error && (
-                <p className="mt-3 text-sm text-danger" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="submit" disabled={Boolean(busy)} className={cx(buttonClass("primary"), "mt-5 h-11 w-full text-[15px]")}>
-                {busy === "trial" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} {busy === "trial" ? "Logging in…" : "Log in"}
-              </button>
+              <Field id="trial-email" label="Email" className="mt-4">
+                <Input type="email" name="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 lg:h-11" />
+              </Field>
+              <Field id="trial-password" label="Password" className="mt-3" error={error}>
+                <Input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 lg:h-11" />
+              </Field>
+              <Button type="submit" variant="primary" size="lg" block loading={busy === "trial"} disabled={Boolean(busy)} className="mt-5">
+                {busy === "trial" ? "Logging in…" : "Log in"}
+              </Button>
               <p className="mt-3 text-xs text-muted">This is a trial account. It can start and watch sessions, but it can&apos;t change any settings.</p>
             </form>
           )}
@@ -196,10 +177,9 @@ function ClientSignIn({ prefill, methods: initial }: { prefill?: TrialPrefill; m
               <div className="mt-3 space-y-3">
                 <p className="text-xs text-ink-2">One click, no password. Each person shows what that role sees.</p>
                 {methods.staffPassword && others.some((u) => needsStaffPassword(u.role)) && (
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-ink">Staff password (admins only)</span>
-                    <input type="password" autoComplete="off" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} className="h-9 w-full rounded-md border border-line-strong bg-surface px-2 text-sm" />
-                  </label>
+                  <Field id="staff-password" label="Staff password (admins only)">
+                    <Input type="password" autoComplete="off" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} />
+                  </Field>
                 )}
                 {tenants.map((t) => {
                   const list = others.filter((u) => u.tenantId === t.id);

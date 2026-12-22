@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { renderRouterSvg, type RouterScene } from "@/lib/media/router-svg";
 import type { FrameSource } from "@/lib/client/frame-capture";
+import { describeMediaError, mediaFallbackPlan, type MediaErrorDescription } from "@/lib/client/media-errors";
 
 export type CameraMode = "none" | "camera" | "demo";
 
@@ -12,7 +13,10 @@ export function useCamera() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [micOn, setMicOn] = useState(true);
-  const [error, setError] = useState<string>();
+  /** Why the camera could not start, in words the customer can act on. */
+  const [issue, setIssue] = useState<MediaErrorDescription>();
+  /** The camera runs but the microphone was refused or is missing: the customer types instead. */
+  const [micBlocked, setMicBlocked] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
 
   const stopTracks = useCallback(() => {
@@ -23,38 +27,42 @@ export function useCamera() {
 
   const start = useCallback(
     async (nextFacing: "environment" | "user" = "environment"): Promise<boolean> => {
-      setError(undefined);
+      setIssue(undefined);
+      const ctx = { userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent, secure: typeof window === "undefined" || window.isSecureContext, wanted: "camera" as const };
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-        setError(
-          typeof window !== "undefined" && !window.isSecureContext
-            ? "Camera access needs a secure (https) connection."
-            : "This browser can't access the camera.",
-        );
+        setIssue(describeMediaError(ctx.secure ? { name: "unsupported" } : null, ctx));
         return false;
       }
+      const video = { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } };
+      const audio = { echoCancellation: true, noiseSuppression: true };
+      const open = async (withAudio: boolean) => navigator.mediaDevices.getUserMedia({ video, audio: withAudio ? audio : false });
+      stopTracks();
+      let s: MediaStream;
+      let audioBlocked = false;
       try {
-        stopTracks();
-        const s = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: { echoCancellation: true, noiseSuppression: true },
-        });
-        s.getAudioTracks().forEach((t) => (t.enabled = micOn));
-        streamRef.current = s;
-        setStream(s);
-        setFacing(nextFacing);
-        setMode("camera");
-        return true;
+        s = await open(true);
       } catch (e) {
-        const name = (e as DOMException).name;
-        setError(
-          name === "NotAllowedError"
-            ? "Camera permission was declined. You can allow it in your browser settings and try again."
-            : name === "NotFoundError"
-              ? "No camera was found on this device."
-              : "We couldn't start your camera.",
-        );
-        return false;
+        // People often block only the microphone: the camera alone is usually still allowed.
+        const plan = mediaFallbackPlan(e as DOMException, { video: true, audio: true });
+        if (!plan) {
+          setIssue(describeMediaError(e as DOMException, ctx));
+          return false;
+        }
+        try {
+          s = await open(false);
+          audioBlocked = true;
+        } catch (e2) {
+          setIssue(describeMediaError(e2 as DOMException, ctx));
+          return false;
+        }
       }
+      s.getAudioTracks().forEach((t) => (t.enabled = micOn));
+      streamRef.current = s;
+      setStream(s);
+      setFacing(nextFacing);
+      setMicBlocked(audioBlocked);
+      setMode("camera");
+      return true;
     },
     [micOn, stopTracks],
   );
@@ -82,7 +90,7 @@ export function useCamera() {
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
 
-  return { mode, stream, facing, micOn, error, start, useDemo, turnOff, flip, toggleMic };
+  return { mode, stream, facing, micOn, micBlocked, issue, start, useDemo, turnOff, flip, toggleMic };
 }
 
 /** Renders the live source and reports the element frames are captured from. */

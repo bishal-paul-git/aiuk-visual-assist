@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
 import { getTransport } from "@/lib/client/transport";
+import { Skeleton } from "@/components/ui/skeleton";
+import { buttonClass } from "@/components/ui/button";
 
 /**
  * Loads a session snapshot on the client (query-string routes used by the
@@ -33,8 +35,15 @@ export function SessionGate<T>({
   if (state.status === "ready") return <>{render(state.value)}</>;
   if (state.status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted" role="status">
-        Loading session…
+      <div className="flex min-h-[100dvh] flex-col bg-canvas p-4" role="status" aria-busy="true" aria-live="polite">
+        <span className="sr-only">Loading session…</span>
+        <div className="mb-4 flex items-center justify-between">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-8 w-24" />
+        </div>
+        <Skeleton className="mb-3 h-20 w-full rounded-2xl" />
+        <Skeleton className="flex-1 rounded-2xl" />
+        <Skeleton className="mt-3 h-20 w-full rounded-2xl" />
       </div>
     );
   }
@@ -43,7 +52,7 @@ export function SessionGate<T>({
       <LogoMark className="size-10" />
       <h1 className="mt-5 text-xl font-semibold text-ink">{missing.title}</h1>
       <p className="mt-2 max-w-sm text-sm text-ink-2">{missing.body}</p>
-      <Link href="/" className="mt-6 text-sm font-medium text-brand hover:underline">
+      <Link href="/" className={buttonClass("secondary", "lg", "mt-6")}>
         Go to Visual Assist
       </Link>
     </main>

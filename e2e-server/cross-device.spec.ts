@@ -97,8 +97,8 @@ test.describe("server edition: cross-device session", () => {
       await a.getByRole("menuitem", { name: "Resolved", exact: true }).click();
       await expect(a.getByRole("button", { name: "End", exact: true })).toHaveCount(0, { timeout: 15_000 });
 
-      // The phone shows the ended state.
-      await expect(customer.getByRole("heading", { name: "Session ended" })).toBeVisible({ timeout: 30_000 });
+      // The phone shows the ended state, and says who ended it.
+      await expect(customer.getByRole("heading", { name: "The team has ended this session" })).toBeVisible({ timeout: 30_000 });
       await expect(customer.getByText(/Reference/)).toBeVisible();
 
       await expectNoErrorBanner(a);

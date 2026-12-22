@@ -3,7 +3,7 @@
 
 This is the single place for build status. Update it with every change that alters what works, and add a dated entry to the log at the bottom. The newest entry goes first.
 
-**Last updated:** 2026-10-28
+**Last updated:** 2026-12-22
 
 ---
 
@@ -11,10 +11,10 @@ This is the single place for build status. Update it with every change that alte
 
 | What | Where | Status |
 |---|---|---|
-| Code | github.com/bishal-paul-git/aiuk-visual-assist (`main`) | Every push runs lint, typecheck, unit tests, both builds and browser tests |
+| Code | github.com/bishal-paul-git/aiuk-visual-assist (`main`) | Every push runs lint, typecheck, unit tests, both builds and browser tests. **GitHub Actions is not running** (every workflow since 2026-12-20 ends in `startup_failure`, account billing lock). On 2026-12-22 the owner had the three scheduled workflows disabled so they stop producing failed runs: Uptime, Production check, Nightly database backup. CI, Pages deploy and the photo workflows stay enabled but only run on push or by hand. Owner step: GitHub billing, then re-enable the three in Actions ("Enable workflow") |
 | Public demo | https://bishal-paul-git.github.io/aiuk-visual-assist/ | Live. Simulated AI and sample data, for walkthroughs |
 | Team testing guide | https://bishal-paul-git.github.io/aiuk-visual-assist/test/ | Live |
-| Real-testing server | https://visual-assist-7viw.onrender.com | Deployed on Render (Docker, `render.yaml`) |
+| Real-testing server | https://visual-assist-7viw.onrender.com | **Suspended by Render for billing since 2026-11-13** (checked through the Render API on 2026-12-21; `/api/health` answers 503 "Service Suspended"). Owner step: settle the workspace invoice and payment method in the Render dashboard, then Resume the service; auto-deploy from `main` is still on |
 | Database | Supabase, schema `visual_assist` | Connected (`DATABASE_URL`). Tables sessions, frames, config and qa, with RLS on |
 | n8n receiver | n8n.automationworkflows.io, workflow "Visual Assist · Business Actions (Northline)" | Published. Rejects a wrong secret; a correctly signed call has not yet reached it from the server |
 
@@ -107,6 +107,27 @@ The table comes from `/api/capabilities` (reported by the owner, 2026-10-23) and
 ---
 
 ## Log
+
+### 2026-12-22 — Project handoff written
+
+`docs/HANDOFF.md` created (reference VIS-HANDOFF-2026-12-22): status, remaining work, owner decisions VIS-DEC-01…06, operations and evidence. Erudience Console sync pending (Console MCP unreachable, no key); the paste-ready record is in that file's §7.
+
+### 2026-12-22 — Scheduled GitHub workflows switched off (owner decision)
+
+Every scheduled run (Uptime every 15 min, Production check 06:17 UTC, Nightly database backup 02:17 UTC) has failed at start-up since 2026-12-20 because the GitHub account is locked for billing, so they produced only red runs. At the owner's request the three were disabled by hand in Actions (state `disabled_manually`); nothing else changed and no other scheduled task was touched. To restore after billing is fixed: Actions → each workflow → "Enable workflow", or `gh api -X PUT repos/bishal-paul-git/aiuk-visual-assist/actions/workflows/<id>/enable` with ids 407477565 (Uptime), 399841872 (Production check), 418688590 (Nightly database backup). Until re-enabled there is no uptime monitoring, no daily production check and no nightly backup.
+
+### 2026-12-21 — Design system and production states (branch `claude/pensive-noether-22wtgv`, draft PR)
+
+Audit first (all checked on the day): lint, typecheck and 492 unit tests passed on `main`; the public demo answers 200; the Render server is suspended for billing; GitHub Actions fails at start-up. The UI had tokens but no shared button, input, dialog or toast (about 60 hand-styled buttons and 20 inputs), a generic "camera could not start" message that also failed when only the microphone was refused, a one-line reconnecting bar, no error boundaries and no security headers. Design and state matrix: `docs/DESIGN-SYSTEM.md`.
+
+- **New: one component set** in `components/ui/`: `Button`/`IconButton` (loading, 44 px touch targets, client colour), `Field`/`Input`/`Textarea`/`Select` (visible labels, hint and error wired for screen readers), `Dialog` (native, bottom sheet on phones), `Toast`, `Skeleton`, `Callout`, `Spinner`. Tokens for radius, motion and touch targets in `globals.css`; reduced motion switches every animation off.
+- **New: every customer state designed and built.** Camera or microphone refused, missing, in use, insecure page or unsupported browser each get a title, plain explanation and the steps for that browser (iOS Safari, Android Chrome, others). If only the microphone is refused the camera still starts and the keyboard opens. Offline for more than 8 s shows a sheet that says the session is safe and gives the reference. End confirm is a proper dialog with "Talk to a person instead". The ended screen says whether the customer, the team or a failure ended it. The customer page shows a skeleton while loading.
+- **New: error boundaries** for console, client portal, platform and customer routes, and a global one, each with Try again and a way back.
+- **New: security headers** on every server response (HSTS, nosniff, `X-Frame-Options: SAMEORIGIN`, referrer policy, Permissions-Policy allowing camera and microphone for this origin only). No Content-Security-Policy yet (inline client colours and blob media would break; add report-only first).
+- **Changed:** client sign-in, consent, permissions, rating and the test-session launcher use the shared components; copying a link and sending a note or message confirm with a toast.
+- **Tests:** 34 unit tests added (526 pass, 1 skipped). Server browser tests: all 9 spec files pass locally (21 tests); two expectations updated because the ended screen now says "The team has ended this session" when an agent ends it. Static demo browser tests: 14 pass. Both builds pass (server about 30 s, static about 27 s). Home page HTML grew from 46 KB to 47 KB; the customer page from 27 KB to 36 KB (the explanations and dialog are in the first paint).
+- **Removed during the work:** route-level `loading.tsx` files, because streaming them turned a not-found session into HTTP 200 (the browser test caught it).
+- **Still simulated / not done:** nothing in this change touches the AI, video or business-action paths; the server edition could not be run against the real Render service (suspended); nothing was checked on a physical phone. Screenshots: `docs/screenshots/2026-12-21-ux/`.
 
 ### 2026-11-04 — First real-photo accuracy result (live AI)
 
