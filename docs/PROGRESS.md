@@ -108,6 +108,10 @@ The table comes from `/api/capabilities` (reported by the owner, 2026-10-23) and
 
 ## Log
 
+### 2026-12-22 — Project handoff written
+
+`docs/HANDOFF.md` created (reference VIS-HANDOFF-2026-12-22): status, remaining work, owner decisions VIS-DEC-01…06, operations and evidence. Erudience Console sync pending (Console MCP unreachable, no key); the paste-ready record is in that file's §7.
+
 ### 2026-12-22 — Scheduled GitHub workflows switched off (owner decision)
 
 Every scheduled run (Uptime every 15 min, Production check 06:17 UTC, Nightly database backup 02:17 UTC) has failed at start-up since 2026-12-20 because the GitHub account is locked for billing, so they produced only red runs. At the owner's request the three were disabled by hand in Actions (state `disabled_manually`); nothing else changed and no other scheduled task was touched. To restore after billing is fixed: Actions → each workflow → "Enable workflow", or `gh api -X PUT repos/bishal-paul-git/aiuk-visual-assist/actions/workflows/<id>/enable` with ids 407477565 (Uptime), 399841872 (Production check), 418688590 (Nightly database backup). Until re-enabled there is no uptime monitoring, no daily production check and no nightly backup.
