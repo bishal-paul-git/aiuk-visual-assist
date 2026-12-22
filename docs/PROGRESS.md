@@ -3,7 +3,7 @@
 
 This is the single place for build status. Update it with every change that alters what works, and add a dated entry to the log at the bottom. The newest entry goes first.
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 ---
 
@@ -11,7 +11,7 @@ This is the single place for build status. Update it with every change that alte
 
 | What | Where | Status |
 |---|---|---|
-| Code | github.com/bishal-paul-git/aiuk-visual-assist (`main`) | Every push runs lint, typecheck, unit tests, both builds and browser tests. **GitHub Actions is not running** (every workflow since 2026-12-20 ends in `startup_failure`: Uptime, Production check, Nightly backup). Owner step: GitHub billing |
+| Code | github.com/bishal-paul-git/aiuk-visual-assist (`main`) | Every push runs lint, typecheck, unit tests, both builds and browser tests. **GitHub Actions is not running** (every workflow since 2026-12-20 ends in `startup_failure`, account billing lock). On 2026-12-22 the owner had the three scheduled workflows disabled so they stop producing failed runs: Uptime, Production check, Nightly database backup. CI, Pages deploy and the photo workflows stay enabled but only run on push or by hand. Owner step: GitHub billing, then re-enable the three in Actions ("Enable workflow") |
 | Public demo | https://bishal-paul-git.github.io/aiuk-visual-assist/ | Live. Simulated AI and sample data, for walkthroughs |
 | Team testing guide | https://bishal-paul-git.github.io/aiuk-visual-assist/test/ | Live |
 | Real-testing server | https://visual-assist-7viw.onrender.com | **Suspended by Render for billing since 2026-11-13** (checked through the Render API on 2026-12-21; `/api/health` answers 503 "Service Suspended"). Owner step: settle the workspace invoice and payment method in the Render dashboard, then Resume the service; auto-deploy from `main` is still on |
@@ -107,6 +107,10 @@ The table comes from `/api/capabilities` (reported by the owner, 2026-10-23) and
 ---
 
 ## Log
+
+### 2026-12-22 — Scheduled GitHub workflows switched off (owner decision)
+
+Every scheduled run (Uptime every 15 min, Production check 06:17 UTC, Nightly database backup 02:17 UTC) has failed at start-up since 2026-12-20 because the GitHub account is locked for billing, so they produced only red runs. At the owner's request the three were disabled by hand in Actions (state `disabled_manually`); nothing else changed and no other scheduled task was touched. To restore after billing is fixed: Actions → each workflow → "Enable workflow", or `gh api -X PUT repos/bishal-paul-git/aiuk-visual-assist/actions/workflows/<id>/enable` with ids 407477565 (Uptime), 399841872 (Production check), 418688590 (Nightly database backup). Until re-enabled there is no uptime monitoring, no daily production check and no nightly backup.
 
 ### 2026-12-21 — Design system and production states (branch `claude/pensive-noether-22wtgv`, draft PR)
 
